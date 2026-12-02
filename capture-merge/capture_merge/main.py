@@ -10,6 +10,8 @@
 Usage:
     uv run main.py "*Snake*"
     uv run main.py "*Snake*" --width=1600 --columns-per-row=3 --out=merged.png
+    uv run main.py "*Snake*" --split=2 --out=merg.png
+    uv run main.py "*Snake*" --max-images=10 --out=merg.png
 """
 
 import argparse
@@ -70,6 +72,19 @@ def parse_args(argv):
         default=None,
         help="출력 파일명 (미지정 시 capture-merged-N.png 자동 생성)",
     )
+    split_group = parser.add_mutually_exclusive_group()
+    split_group.add_argument(
+        "--split",
+        type=int,
+        default=None,
+        help="전체 이미지를 N개의 출력 파일로 균등 분할",
+    )
+    split_group.add_argument(
+        "--max-images",
+        type=int,
+        default=None,
+        help="출력 파일 1개당 최대 이미지 수 (초과 시 자동 분할)",
+    )
 
     args = parser.parse_args(argv)
 
@@ -79,6 +94,10 @@ def parse_args(argv):
         parser.error("--columns-per-row 는 1 이상이어야 합니다.")
     if args.x_gap < 0 or args.y_gap < 0:
         parser.error("--x-gap, --y-gap 은 0 이상이어야 합니다.")
+    if args.split is not None and args.split < 1:
+        parser.error("--split 는 1 이상이어야 합니다.")
+    if args.max_images is not None and args.max_images < 1:
+        parser.error("--max-images 는 1 이상이어야 합니다.")
 
     return args
 
@@ -99,8 +118,27 @@ def collect_files(patterns):
     return sorted(set(files))
 
 
+def split_files(files, split=None, max_images=None):
+    """파일 목록을 분할 옵션에 따라 여러 청크로 나눈다."""
+    if not files:
+        return []
+    if max_images is not None:
+        return [files[i:i + max_images] for i in range(0, len(files), max_images)]
+    if split is not None and split > 1:
+        k = min(split, len(files))
+        base, rem = divmod(len(files), k)
+        chunks = []
+        idx = 0
+        for i in range(k):
+            size = base + (1 if i < rem else 0)
+            chunks.append(files[idx:idx + size])
+            idx += size
+        return chunks
+    return [files]
+
+
 def determine_output_path(out):
-    """출력 경로를 결정. out 미지정 시 capture-merged-N.png 자동 번호 부여."""
+    """단일 출력 경로를 결정. out 미지정 시 capture-merged-N.png 자동 번호 부여."""
     if out:
         if not out.lower().endswith(".png"):
             out = out + ".png"
@@ -112,6 +150,25 @@ def determine_output_path(out):
         if not os.path.exists(candidate):
             return candidate
         n += 1
+
+
+def determine_output_paths(out, count):
+    """청크 수(count)에 맞춰 출력 파일 경로 목록을 결정."""
+    if count <= 1:
+        return [determine_output_path(out)]
+
+    if out:
+        base = out[:-4] if out.lower().endswith(".png") else out
+        return [f"{base}-{i}.png" for i in range(1, count + 1)]
+
+    paths = []
+    n = 1
+    while len(paths) < count:
+        candidate = f"capture-merged-{n}.png"
+        if not os.path.exists(candidate):
+            paths.append(candidate)
+        n += 1
+    return paths
 
 
 def compute_cell_size(target_width, columns, x_gap):
@@ -181,22 +238,27 @@ def main(argv=None):
         print(f"[error] '{args.pattern}' 에 해당하는 이미지 파일이 없습니다.", file=sys.stderr)
         return 1
 
-    out_path = determine_output_path(args.out)
+    chunks = split_files(files, split=args.split, max_images=args.max_images)
+    out_paths = determine_output_paths(args.out, len(chunks))
+    total_chunks = len(chunks)
 
-    try:
-        saved, size, count = merge_images(
-            files,
-            target_width=args.width,
-            columns=args.columns_per_row,
-            x_gap=args.x_gap,
-            y_gap=args.y_gap,
-            out_path=out_path,
-        )
-    except Exception as e:
-        print(f"[error] {e}", file=sys.stderr)
-        return 1
+    for idx, (chunk, out_path) in enumerate(zip(chunks, out_paths), start=1):
+        try:
+            saved, size, count = merge_images(
+                chunk,
+                target_width=args.width,
+                columns=args.columns_per_row,
+                x_gap=args.x_gap,
+                y_gap=args.y_gap,
+                out_path=out_path,
+            )
+        except Exception as e:
+            print(f"[error] {e}", file=sys.stderr)
+            return 1
 
-    print(f"완료: {count}장 병합 → {saved} ({size[0]}x{size[1]})")
+        prefix = f"[{idx}/{total_chunks}] " if total_chunks > 1 else ""
+        print(f"{prefix}완료: {count}장 병합 → {saved} ({size[0]}x{size[1]})")
+
     return 0
 
 

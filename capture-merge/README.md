@@ -31,5 +31,7 @@ capture-merge
     –y-gap=5 (y 축으로 각 이미지 사이의 공간 default 5)
     –out abc.png (만들어질 파일명을 지정한다. 파일은 png로 한다.out옵션이 없다면 catpure-merged-1.png 와 같이 만들어지고 이미 있다면 
     번호를 올린다. 즉 catpure-merged-2.png … 이런식으로 한다.
+    –split=2 (전체 이미지를 N개의 출력 파일로 균등 분할한다. --out merg.png 지정 시 merg-1.png, merg-2.png 로 생성)
+    –max-images=10 (출력 파일 1개당 최대 이미지 수를 지정하고 초과 시 자동 분할한다. --split 과 동시 사용 불가)
 ```
 -소스 이미지는 옵션값 width의 값과 x-gap , columns-per-row의 값에 따라서 각 이미지의 width를 계산하고 ratio비율을 맞추어서 계산한다. 단 소스이미지를 확대하지는 말고 소스이미지를 축소를 한다.
