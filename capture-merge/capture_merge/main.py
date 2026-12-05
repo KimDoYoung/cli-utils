@@ -77,7 +77,7 @@ def parse_args(argv):
         "--split",
         type=int,
         default=None,
-        help="전체 이미지를 N개의 출력 파일로 균등 분할",
+        help="전체 이미지를 N개의 출력 파일로 분할 (각 파일은 행 단위로 꽉 채우고, 나머지는 마지막 파일에)",
     )
     split_group.add_argument(
         "--max-images",
@@ -118,22 +118,28 @@ def collect_files(patterns):
     return sorted(set(files))
 
 
-def split_files(files, split=None, max_images=None):
-    """파일 목록을 분할 옵션에 따라 여러 청크로 나눈다."""
+def split_files(files, split=None, max_images=None, columns=1):
+    """파일 목록을 분할 옵션에 따라 여러 청크로 나눈다.
+
+    --split 사용 시 각 청크의 이미지 수가 columns 의 배수가 되도록(행이 꽉 차도록)
+    행 단위로 분배한다. 나머지(빈 칸이 생기는 마지막 행)는 마지막 청크에만 생긴다.
+    """
     if not files:
         return []
     if max_images is not None:
         return [files[i:i + max_images] for i in range(0, len(files), max_images)]
     if split is not None and split > 1:
-        k = min(split, len(files))
-        base, rem = divmod(len(files), k)
+        columns = max(1, columns)
+        total_rows = -(-len(files) // columns)          # ceil
+        k = min(split, total_rows)
+        base, rem = divmod(total_rows, k)
         chunks = []
         idx = 0
         for i in range(k):
-            size = base + (1 if i < rem else 0)
-            chunks.append(files[idx:idx + size])
-            idx += size
-        return chunks
+            rows = base + (1 if i < rem else 0)
+            chunks.append(files[idx:idx + rows * columns])
+            idx += rows * columns
+        return [c for c in chunks if c]
     return [files]
 
 
@@ -238,7 +244,12 @@ def main(argv=None):
         print(f"[error] '{args.pattern}' 에 해당하는 이미지 파일이 없습니다.", file=sys.stderr)
         return 1
 
-    chunks = split_files(files, split=args.split, max_images=args.max_images)
+    chunks = split_files(
+        files,
+        split=args.split,
+        max_images=args.max_images,
+        columns=args.columns_per_row,
+    )
     out_paths = determine_output_paths(args.out, len(chunks))
     total_chunks = len(chunks)
 
