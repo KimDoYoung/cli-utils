@@ -78,6 +78,9 @@ html { scroll-padding-top: 7.5rem; }
 {% if not framed %}
 {% include "copy.html.j2" %}
 {% endif %}
+{% if has_mermaid %}
+{% include "mermaid.html.j2" %}
+{% endif %}
 {% if framed and not index %}
 {% include "frames.html.j2" %}
 {% endif %}

@@ -298,6 +298,7 @@ def render_page(docs: list[Document], style: str, index: bool) -> str:
         index=index,
         accordion=len(docs) > 1 and not index,
         framed=bool(docs[0].url),
+        has_mermaid=any('data-lang="mermaid"' in doc.body.lower() for doc in docs),
         style_css=(STYLE_DIR / f"{style}.css").read_text(encoding="utf-8"),
         code_css=HtmlFormatter(style=CODE_STYLE).get_style_defs(".highlight"),
     )

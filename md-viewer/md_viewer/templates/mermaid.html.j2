@@ -1,0 +1,71 @@
+<style>
+.mdv-diagram { position: relative; margin: 1.1em 0; padding: 2.6rem 1rem 1.2rem; border: 1px solid var(--mdv-border); border-radius: 0.75rem; overflow-x: auto; }
+.mdv-diagram svg { display: block; height: auto; margin: 0 auto; }
+.mdv-diagram svg p { margin: 0; }
+.mdv-diagram button {
+  position: absolute; top: 0.5rem; right: 0.6rem; padding: 0.2rem 0.6rem;
+  background: var(--mdv-surface); color: var(--mdv-muted);
+  border: 1px solid var(--mdv-border); border-radius: 0.4rem;
+  font: 0.75rem system-ui, sans-serif; cursor: pointer;
+}
+.mdv-diagram button:hover { background: var(--mdv-tool-hover, var(--mdv-hover)); color: var(--mdv-text); }
+.mdv-diagram-error { margin: 1.1em 0 -0.6em; color: #dc2626; font-size: 0.85em; white-space: pre-wrap; }
+/* 밝은 그림과 어두운 그림을 함께 만들어 두고 고른다. 인쇄는 항상 밝은 그림. */
+.mdv-diagram [data-for="dark"] { display: none; }
+@media screen {
+  [data-theme="dark"] .mdv-diagram [data-for="dark"] { display: block; }
+  [data-theme="dark"] .mdv-diagram [data-for="light"] { display: none; }
+}
+</style>
+<script>
+// ```mermaid 블록을 그림으로 바꾼다. 라이브러리를 못 불러오면(오프라인) 코드를 그대로 둔다.
+document.addEventListener('DOMContentLoaded', async () => {
+  const blocks = [...document.querySelectorAll('.mdv-content pre[data-lang="mermaid" i]')]
+    .map((pre) => ({ box: pre.closest('.mdv-code'), source: pre.textContent, svg: {} }));
+  let mermaid;
+  try {
+    mermaid = (await import('https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs')).default;
+  } catch {
+    return;
+  }
+  for (const [name, theme] of [['light', 'default'], ['dark', 'dark']]) {
+    mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', suppressErrorRendering: true, theme });
+    for (const [i, block] of blocks.entries()) {
+      if (block.error) continue;
+      try {
+        block.svg[name] = (await mermaid.render(`mdv-mermaid-${name}-${i}`, block.source)).svg;
+      } catch (error) {
+        block.error = error.message ?? String(error);
+      }
+    }
+  }
+  for (const { box, svg, error } of blocks) {
+    if (error) {
+      const message = document.createElement('div');
+      message.className = 'mdv-diagram-error';
+      message.textContent = `Mermaid 문법 오류: ${error}`;
+      box.before(message);
+      continue;
+    }
+    const diagram = document.createElement('div');
+    diagram.className = 'mdv-diagram';
+    for (const name of ['light', 'dark']) {
+      const view = document.createElement('div');
+      view.dataset.for = name;
+      view.innerHTML = svg[name];
+      diagram.append(view);
+    }
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'mdv-shell';
+    toggle.textContent = '코드 보기';
+    toggle.addEventListener('click', () => {
+      box.hidden = !box.hidden;
+      toggle.textContent = box.hidden ? '코드 보기' : '코드 숨기기';
+    });
+    diagram.append(toggle);
+    box.hidden = true;
+    box.before(diagram);
+  }
+});
+</script>
