@@ -1,0 +1,143 @@
+/* 새 스타일은 이 파일을 복사해서 만든다. 파일 이름이 곧 --style 값이다.
+   --mdv-* 색상 변수는 상단 바와 목차(page.html.j2)에서도 사용하므로 밝은 값과 어두운 값을 모두 정한다.
+   --mdv-width, --mdv-font-scale 은 사용자가 조절한 값이다(prefs.html.j2). */
+:root {
+  --mdv-bg: #f6f7f9;
+  --mdv-surface: #ffffff;
+  --mdv-text: #1f2937;
+  --mdv-heading: #0f172a;
+  --mdv-muted: #64748b;
+  --mdv-border: #e2e8f0;
+  --mdv-hover: #f1f5f9;
+  --mdv-tool-hover: #dbeafe;
+  --mdv-accent: #2563eb;
+  --mdv-code-bg: #0d1117;
+}
+
+/* 화면에서만 적용해 인쇄는 항상 밝은 색으로 나온다. */
+@media screen {
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --mdv-bg: #0d1117;
+    --mdv-surface: #161b22;
+    --mdv-text: #d1d7e0;
+    --mdv-heading: #f0f6fc;
+    --mdv-muted: #9198a1;
+    --mdv-border: #30363d;
+    --mdv-hover: #21262d;
+    --mdv-tool-hover: #1e3a5f;
+    --mdv-accent: #58a6ff;
+    --mdv-code-bg: #0d1117;
+  }
+}
+
+html { scroll-padding-top: 5rem; scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+body {
+  margin: 0;
+  background: var(--mdv-bg);
+  color: var(--mdv-text);
+  font-family: Pretendard, "Noto Sans KR", "Noto Sans CJK KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  line-height: 1.75;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.mdv-main { padding-top: 5.5rem; padding-bottom: 4rem; }
+.mdv-doc {
+  box-sizing: border-box;
+  width: calc(100% - 2rem);
+  max-width: var(--mdv-width, 56rem);
+  margin: 0 auto 2rem;
+  padding: clamp(1.25rem, 4vw, 3.5rem);
+  background: var(--mdv-surface);
+  border: 1px solid var(--mdv-border);
+  border-radius: 1rem;
+  box-shadow: 0 1px 3px rgb(15 23 42 / 0.06);
+}
+.mdv-filename {
+  margin-bottom: 1.5rem;
+  color: var(--mdv-muted);
+  font: 0.8rem ui-monospace, "D2Coding", monospace;
+}
+
+/* 글자 크기 조절이 본문 전체에 먹도록 이 아래의 크기는 rem 대신 em 을 쓴다. */
+.mdv-content { font-size: calc(1rem * var(--mdv-font-scale, 1)); }
+
+/* Tailwind 초기화가 적용되든 안 되든(오프라인) 똑같이 보이도록 필요한 값을 모두 지정한다. */
+.mdv-content > :first-child { margin-top: 0; }
+.mdv-content > :last-child { margin-bottom: 0; }
+.mdv-content :is(h1, h2, h3, h4, h5, h6) {
+  margin: 2em 0 0.7em;
+  color: var(--mdv-heading);
+  font-weight: 700;
+  line-height: 1.35;
+}
+.mdv-content h1 { font-size: 2.1em; letter-spacing: -0.02em; }
+.mdv-content h2 { padding-bottom: 0.35em; border-bottom: 1px solid var(--mdv-border); font-size: 1.55em; }
+.mdv-content h3 { font-size: 1.25em; }
+.mdv-content h4 { font-size: 1.08em; }
+.mdv-content :is(h5, h6) { color: var(--mdv-muted); font-size: 0.95em; }
+.mdv-content :is(p, ul, ol, blockquote, table, pre, dl, details) { margin: 1.1em 0; }
+.mdv-content a { color: var(--mdv-accent); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.mdv-content strong { color: var(--mdv-heading); font-weight: 700; }
+.mdv-content hr { height: 0; margin: 2.5em 0; border: 0; border-top: 1px solid var(--mdv-border); }
+
+.mdv-content ul { padding-left: 1.6em; list-style: disc; }
+.mdv-content ul ul { list-style: circle; }
+.mdv-content ol { padding-left: 1.6em; list-style: decimal; }
+.mdv-content li { margin: 0.35em 0; }
+.mdv-content li > :is(ul, ol) { margin: 0.35em 0; }
+.mdv-content li::marker { color: var(--mdv-muted); }
+.mdv-content .task-list-item { list-style: none; }
+.mdv-content .task-list-item-checkbox { margin: 0 0.5em 0 -1.5em; accent-color: var(--mdv-accent); }
+
+.mdv-content blockquote {
+  padding: 0.6em 1.2em;
+  background: var(--mdv-hover);
+  border-left: 4px solid var(--mdv-accent);
+  border-radius: 0 0.5rem 0.5rem 0;
+}
+.mdv-content blockquote > :first-child { margin-top: 0; }
+.mdv-content blockquote > :last-child { margin-bottom: 0; }
+
+.mdv-content table { display: block; width: max-content; max-width: 100%; overflow-x: auto; border-collapse: collapse; font-size: 0.94em; }
+.mdv-content :is(th, td) { padding: 0.55em 1em; border: 1px solid var(--mdv-border); }
+.mdv-content th { background: var(--mdv-hover); font-weight: 600; }
+
+.mdv-content :is(img, video) { max-width: 100%; height: auto; border-radius: 0.5rem; }
+.mdv-content img { display: inline-block; vertical-align: middle; }
+
+.mdv-content code { font-family: "JetBrains Mono", "D2Coding", ui-monospace, monospace; font-size: 0.88em; }
+.mdv-content :not(pre) > code { padding: 0.15em 0.4em; background: var(--mdv-hover); border: 1px solid var(--mdv-border); border-radius: 0.35rem; }
+.mdv-content pre {
+  position: relative;
+  padding: 1.1em 1.25em;
+  overflow-x: auto;
+  background: var(--mdv-code-bg);
+  color: #e6edf3;
+  border-radius: 0.75rem;
+  line-height: 1.6;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.mdv-content pre[data-lang] { padding-top: 2.4em; }
+.mdv-content pre[data-lang]::before {
+  content: attr(data-lang);
+  position: absolute;
+  top: 0.8em;
+  left: 1.6em;
+  color: #8b949e;
+  font: 0.75rem ui-monospace, monospace;
+}
+
+.mdv-content .footnotes { color: var(--mdv-muted); font-size: 0.9em; }
+
+@media print {
+  .mdv-shell { display: none !important; }
+  .mdv-main { padding: 0 !important; }
+  .mdv-doc { width: auto; max-width: none; margin: 0; padding: 0; border: 0; box-shadow: none; }
+  .mdv-doc + .mdv-doc { break-before: page; }
+  .mdv-content pre { white-space: pre-wrap; }
+}

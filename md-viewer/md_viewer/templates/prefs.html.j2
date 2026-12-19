@@ -1,0 +1,47 @@
+<script>
+// 보기 설정(글자 크기, 폭, 테마). 깜빡이지 않도록 본문을 그리기 전에 적용한다.
+window.mdvPrefs = (() => {
+  const KEY = 'md-viewer';
+  const DEFAULTS = { font: 100, width: 1, theme: 'auto' };
+  // null 은 스타일이 정한 기본 폭이다.
+  const WIDTHS = {{ (['60rem', none, '120rem', 'none'] if framed else ['44rem', none, '76rem', 'none']) | tojson }};
+  const THEMES = ['auto', 'light', 'dark'];
+  const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
+  let prefs = load();
+
+  function load() {
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch {}
+    return {
+      font: saved.font >= 80 && saved.font <= 200 ? saved.font : DEFAULTS.font,
+      width: saved.width in WIDTHS ? saved.width : DEFAULTS.width,
+      theme: THEMES.includes(saved.theme) ? saved.theme : DEFAULTS.theme,
+    };
+  }
+
+  function apply() {
+    const root = document.documentElement;
+    const dark = prefs.theme === 'auto' ? systemDark.matches : prefs.theme === 'dark';
+    root.dataset.theme = dark ? 'dark' : 'light';
+    root.style.setProperty('--mdv-font-scale', prefs.font / 100);
+    if (WIDTHS[prefs.width]) root.style.setProperty('--mdv-width', WIDTHS[prefs.width]);
+    else root.style.removeProperty('--mdv-width');
+  }
+
+  systemDark.addEventListener('change', apply);
+  apply();
+  return {
+    DEFAULTS,
+    THEMES,
+    maxWidth: WIDTHS.length - 1,
+    get: () => ({ ...prefs }),
+    // 다른 탭에서 바꾼 값을 덮어쓰지 않도록 저장 직전에 다시 읽는다.
+    set(changes) {
+      prefs = { ...load(), ...changes };
+      try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch {}
+      apply();
+      return { ...prefs };
+    },
+  };
+})();
+</script>

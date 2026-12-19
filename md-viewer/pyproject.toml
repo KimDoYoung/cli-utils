@@ -1,0 +1,20 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "md-viewer"
+version = "0.1.0"
+description = "Markdown/HTML 파일을 하나의 HTML 페이지로 보여주는 CLI"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "jinja2>=3.1.6",
+    "linkify-it-py>=2.2.2",
+    "markdown-it-py>=4.4.0",
+    "mdit-py-plugins>=0.8.0",
+    "pygments>=2.21.0",
+]
+
+[project.scripts]
+md-viewer = "md_viewer.main:main"

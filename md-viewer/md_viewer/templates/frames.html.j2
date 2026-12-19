@@ -1,0 +1,88 @@
+<script>
+// 이어 보기용 iframe 관리: 높이를 내용에 맞추고, 안쪽 링크를 바깥 페이지 기준으로 처리한다.
+(() => {
+  const PROBE = 1000;
+  const MAX_UPDATES = 50;
+
+  // 높이를 0 과 PROBE 로 바꿔 보며 실제 내용 높이를 잰다.
+  // 창 높이(100vh 등)에 따라 내용이 달라지는 페이지면 null.
+  function measure(frame) {
+    const root = frame.contentDocument.documentElement;
+    const article = frame.closest('.mdv-doc');
+    const before = frame.style.height;
+    article.style.minHeight = `${article.offsetHeight}px`; // 재는 동안 바깥 스크롤이 튀지 않게
+    root.style.overflowY = 'hidden';
+    frame.style.height = '0px';
+    const content = root.scrollHeight;
+    frame.style.height = `${PROBE}px`;
+    const stretched = root.scrollHeight > Math.max(PROBE, content) || (content < PROBE && root.offsetHeight >= PROBE);
+    const scrollbar = root.scrollWidth > root.clientWidth ? 18 : 0;
+    frame.style.height = before;
+    if (stretched) root.style.overflowY = '';
+    article.style.minHeight = '';
+    return stretched ? null : content + scrollbar;
+  }
+
+  function autoHeight(frame) {
+    let width = 0;
+    let updates = 0;
+    let fixed = false;
+    const fold = frame.closest('.mdv-fold');
+    const update = () => {
+      if (!fold.open) return; // 접혀 있으면 잴 수 없다. 펼칠 때 다시 잰다.
+      if (frame.clientWidth !== width) {
+        width = frame.clientWidth;
+        updates = 0;
+        fixed = false;
+      }
+      if (fixed) return;
+      const height = measure(frame);
+      // 스크립트가 창 크기에 맞춰 계속 커지는 페이지도 고정 높이로 돌린다.
+      fixed = height === null || ++updates > MAX_UPDATES;
+      if (fixed) frame.contentDocument.documentElement.style.overflowY = '';
+      frame.style.height = fixed ? '' : `${height}px`;
+    };
+    const observer = new ResizeObserver(() => requestAnimationFrame(update));
+    fold.addEventListener('toggle', update);
+    observer.observe(frame);
+    observer.observe(frame.contentDocument.body);
+    update();
+  }
+
+  function jump(frame, hash) {
+    mdvReveal(frame);
+    const doc = frame.contentDocument;
+    const id = decodeURIComponent(hash.slice(1));
+    const target = id && (doc.getElementById(id) || doc.getElementsByName(id)[0]);
+    (target || frame.closest('.mdv-doc')).scrollIntoView();
+  }
+
+  function onClick(frame, event) {
+    if (event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    const link = event.target.closest?.('a[href]');
+    if (!link || link.hasAttribute('download') || !['', '_self'].includes(link.getAttribute('target') ?? '')) return;
+    const href = link.getAttribute('href').trim();
+    if (href.startsWith('#')) {
+      event.preventDefault();
+      jump(frame, href);
+      return;
+    }
+    let url;
+    try { url = new URL(href, frame.contentDocument.baseURI); } catch { return; }
+    if (!['http:', 'https:', 'file:'].includes(url.protocol)) return;
+    event.preventDefault();
+    const page = url.href.split('#')[0];
+    const other = [...document.querySelectorAll('.mdv-frame')].find((f) => new URL(f.dataset.url, location.href).href === page);
+    if (other) jump(other, url.hash);
+    else window.open(url.href, '_blank', 'noopener');
+  }
+
+  // load 는 버블링되지 않으므로 캡처 단계에서 받는다.
+  document.addEventListener('load', ({ target }) => {
+    if (!target.matches?.('.mdv-frame') || !target.contentDocument?.body) return;
+    target.contentWindow.addEventListener('click', (event) => onClick(target, event));
+    target.contentWindow.addEventListener('keydown', (event) => window.mdvHotkey?.(event));
+    autoHeight(target);
+  }, true);
+})();
+</script>

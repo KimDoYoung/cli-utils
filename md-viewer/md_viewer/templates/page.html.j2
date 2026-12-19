@@ -1,0 +1,357 @@
+{% set can_font = not framed %}
+{% set can_width = not (framed and index) %}
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ title }}</title>
+{# 본문과 코드 색상은 내장 CSS 만으로 동작한다. Tailwind/Alpine 은 상단 바와 목차에만 쓴다. #}
+{% include "prefs.html.j2" %}
+<style>
+[x-cloak], .mdv-off { display: none !important; }
+{{ code_css | safe }}
+{{ style_css | safe }}
+{% if framed %}
+.mdv-frame { display: block; width: 100%; height: 85vh; border: 0; background: #fff; }
+{% if index %}
+.mdv-main { padding-top: 3.5rem; padding-bottom: 0; }
+.mdv-doc { width: auto; max-width: none; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; }
+.mdv-frame { height: calc(100vh - 3.5rem); }
+{% else %}
+.mdv-doc { max-width: var(--mdv-width, 90rem); }
+{% endif %}
+{% endif %}
+{% if accordion %}
+/* 접기는 <details> 기본 기능이라 CDN 없이도 동작한다. */
+html { scroll-padding-top: 7.5rem; }
+.mdv-doc { scroll-margin-top: -3rem; padding: 0; overflow: clip; }
+.mdv-filename {
+  position: sticky; top: 3.5rem; z-index: 5;
+  display: flex; align-items: center; gap: 0.75rem;
+  margin: 0; padding: 0.8rem 1.25rem;
+  background: var(--mdv-surface); cursor: pointer; list-style: none;
+}
+.mdv-filename::-webkit-details-marker { display: none; }
+.mdv-filename:hover { background: var(--mdv-hover); }
+.mdv-filename::before { content: "▸"; transition: transform 0.15s; }
+.mdv-fold[open] > .mdv-filename { border-bottom: 1px solid var(--mdv-border); }
+.mdv-fold[open] > .mdv-filename::before { transform: rotate(90deg); }
+.mdv-filename a { margin-left: auto; flex-shrink: 0; color: var(--mdv-accent); }
+.mdv-fold > .mdv-content { padding: clamp(1.25rem, 4vw, 3.5rem); }
+@media print { .mdv-filename { position: static; } }
+{% endif %}
+</style>
+{% if accordion %}
+<script>
+(() => {
+  const CLOSED = '.mdv-fold:not([open])';
+  // 접힌 문서 안으로 이동하면 먼저 펼친다.
+  window.mdvReveal = (el) => {
+    const fold = el?.closest('.mdv-doc')?.querySelector(CLOSED);
+    if (fold) fold.open = true;
+  };
+  const revealHash = (hash) => mdvReveal(document.getElementById(decodeURIComponent(hash.slice(1))));
+  document.addEventListener('click', ({ target }) => {
+    const link = target.closest('a[href^="#"]');
+    if (link) revealHash(link.getAttribute('href'));
+    // 긴 문서를 중간에서 접어도 그 문서의 제목 줄에 머물게 한다.
+    const fold = target.closest('a') ? null : target.closest('.mdv-filename')?.parentElement;
+    if (fold) setTimeout(() => {
+      if (!fold.open && fold.getBoundingClientRect().top < 56) fold.parentElement.scrollIntoView({ behavior: 'instant' });
+    });
+  });
+  document.addEventListener('DOMContentLoaded', () => {
+    if (location.hash) revealHash(location.hash);
+  });
+  let reopened = [];
+  window.addEventListener('beforeprint', () => {
+    reopened = [...document.querySelectorAll(CLOSED)];
+    reopened.forEach((fold) => { fold.open = true; });
+  });
+  window.addEventListener('afterprint', () => {
+    reopened.forEach((fold) => { fold.open = false; });
+  });
+})();
+</script>
+{% endif %}
+{% if not framed %}
+{% include "copy.html.j2" %}
+{% endif %}
+{% if framed and not index %}
+{% include "frames.html.j2" %}
+{% endif %}
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<script>
+document.addEventListener('alpine:init', () => {
+  Alpine.data('viewer', () => ({
+    index: {{ index | tojson }},
+    current: 'd1',
+    toc: window.innerWidth >= {{ 1024 if index else 1280 }},
+    query: '',
+    active: '',
+    progress: 0,
+    targets: [],
+    parents: {}, // 목차 id -> 상위 id 목록
+    branches: {{ toc | selectattr('has_children') | map(attribute='id') | list | tojson }},
+    closed: {},
+    prefs: mdvPrefs.get(),
+    init() {
+      this.targets = [...document.querySelectorAll('.mdv-doc, .mdv-doc :is(h1, h2, h3)[id]')];
+      for (const { dataset } of this.$refs.toc.querySelectorAll('[data-parents]')) {
+        this.parents[dataset.id] = JSON.parse(dataset.parents);
+      }
+      // 처음에는 현재 문서만 펼친다.
+      for (const id of this.branches) {
+        if (document.getElementById(id).matches('.mdv-doc')) this.closed[id] = true;
+      }
+      document.addEventListener('toggle', () => this.track(), true);
+      window.mdvHotkey = (event) => this.hotkey(event); // 이어 보기 iframe 안에서 누른 키
+      if (this.index) {
+        window.addEventListener('hashchange', () => this.select());
+        this.select();
+      }
+      this.track();
+    },
+    // --index: 주소의 #id 가 속한 문서를 보여준다. 목차와 문서 간 링크가 모두 이 경로를 탄다.
+    select() {
+      const target = document.getElementById(decodeURIComponent(location.hash.slice(1)) || 'd1');
+      const doc = target?.closest('.mdv-doc');
+      if (!doc || doc.id === this.current) return;
+      this.current = doc.id;
+      this.$nextTick(() => {
+        if (target === doc) window.scrollTo({ top: 0, behavior: 'instant' });
+        else target.scrollIntoView({ behavior: 'instant' });
+        this.track();
+      });
+    },
+    track() {
+      const root = document.documentElement;
+      const max = root.scrollHeight - root.clientHeight;
+      this.progress = max > 0 ? (root.scrollTop / max) * 100 : 0;
+      const targets = this.targets.filter((el) =>
+        this.index ? el.closest('.mdv-doc').id === this.current : !el.closest('details:not([open])'));
+      let current = targets[0];
+      for (const el of targets) {
+        if (el.getBoundingClientRect().top > {{ 130 if accordion else 100 }}) break;
+        current = el;
+      }
+      if (current && current.id !== this.active) {
+        // 다른 문서로 넘어가면 그 문서의 목차를 펼친다. 같은 문서 안에서는 사용자가 접은 상태를 지킨다.
+        const doc = current.closest('.mdv-doc');
+        if (doc !== document.getElementById(this.active)?.closest('.mdv-doc')) this.closed[doc.id] = false;
+        this.active = current.id;
+        this.$nextTick(() => this.$refs.toc.querySelector('[data-active=true]')?.scrollIntoView({ block: 'nearest' }));
+      }
+    },
+    // 목차 트리: 검색 중이면 접힘과 상관없이 일치하는 줄을 모두 보여준다.
+    visible({ text, parents }) {
+      const query = this.query.trim().toLowerCase();
+      if (query) return text.toLowerCase().includes(query);
+      return !JSON.parse(parents).some((id) => this.closed[id]);
+    },
+    // 현재 위치가 접힌 가지 안에 있으면 보이는 상위 항목을 대신 강조한다.
+    get marked() {
+      if (this.query.trim()) return this.active;
+      return (this.parents[this.active] ?? []).find((id) => this.closed[id]) ?? this.active;
+    },
+    foldToc(closed) {
+      for (const id of this.branches) this.closed[id] = closed;
+    },
+    foldDocs(open) {
+      const doc = window.scrollY > 0 && document.getElementById(this.active)?.closest('.mdv-doc');
+      document.querySelectorAll('.mdv-fold').forEach((el) => { el.open = open; });
+      if (doc) doc.scrollIntoView({ behavior: 'instant' });
+    },
+    // 글자 크기나 폭이 바뀌어도 읽던 줄이 제자리에 있게 한다.
+    setPrefs(changes) {
+      const x = document.querySelector('.mdv-main').getBoundingClientRect().right - window.innerWidth / 3;
+      const anchor = window.scrollY > 0 && document.elementFromPoint(x, 160)?.closest('.mdv-content > *');
+      const before = anchor && anchor.getBoundingClientRect().top;
+      this.prefs = mdvPrefs.set(changes);
+      if (anchor) window.scrollBy({ top: anchor.getBoundingClientRect().top - before, behavior: 'instant' });
+      this.track();
+    },
+    run(action) {
+      const { font, width, theme } = this.prefs;
+      const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+      const actions = {
+        {% if can_font %}
+        fontUp: () => this.setPrefs({ font: clamp(font + 10, 80, 200) }),
+        fontDown: () => this.setPrefs({ font: clamp(font - 10, 80, 200) }),
+        {% endif %}
+        {% if can_width %}
+        widthUp: () => this.setPrefs({ width: clamp(width + 1, 0, mdvPrefs.maxWidth) }),
+        widthDown: () => this.setPrefs({ width: clamp(width - 1, 0, mdvPrefs.maxWidth) }),
+        {% endif %}
+        {% if accordion %}
+        unfold: () => this.foldDocs(true),
+        fold: () => this.foldDocs(false),
+        {% endif %}
+        theme: () => this.setPrefs({ theme: mdvPrefs.THEMES[(mdvPrefs.THEMES.indexOf(theme) + 1) % mdvPrefs.THEMES.length] }),
+        reset: () => this.setPrefs(mdvPrefs.DEFAULTS),
+        toc: () => { this.toc = !this.toc; },
+        help: () => (this.$refs.help.open ? this.$refs.help.close() : this.$refs.help.showModal()),
+      };
+      if (!actions[action]) return false;
+      actions[action]();
+      return true;
+    },
+    hotkey(event) {
+      if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.target.closest?.('input, textarea, select, [contenteditable]')) return;
+      const keys = {
+        '+': 'fontUp', '=': 'fontUp', '-': 'fontDown', ']': 'widthUp', '[': 'widthDown', 0: 'reset',
+        d: 'theme', t: 'toc', e: 'unfold', c: 'fold', '?': 'help',
+      };
+      // 한글 입력 상태에서는 key 가 'ㅇ' 등으로 오므로 자판 위치(code)로 알아낸다.
+      const letter = /^[a-z]$/i.test(event.key) ? event.key : event.code.match(/^Key([A-Z])$/)?.[1];
+      if (this.run(keys[(letter ?? event.key).toLowerCase()])) event.preventDefault();
+    },
+    go() {
+      if (window.innerWidth < 1024) this.toc = false;
+    },
+  }));
+});
+</script>
+<script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3/dist/cdn.min.js"></script>
+</head>
+<body x-data="viewer" @keydown.window="hotkey($event)" @scroll.window.passive="track()" @resize.window="track()" @keydown.escape.window="if (window.innerWidth < 1024) toc = false">
+
+{% macro toc_row(node) %}
+<div data-id="{{ node.id }}" data-text="{{ node.text }}" data-parents='{{ node.parents | tojson }}' x-show="visible($el.dataset)"
+     class="flex items-center {{ 'mt-1 font-semibold' if node.is_file }}" style="padding-left: {{ 0.75 * node.parents | length }}rem">
+  {% if node.has_children %}
+  <button type="button" @click="closed['{{ node.id }}'] = !closed['{{ node.id }}']" :aria-expanded="!closed['{{ node.id }}']" aria-label="{{ node.text }} 하위 목차"
+          class="shrink-0 cursor-pointer rounded p-1 text-(--mdv-muted) transition hover:bg-(--mdv-hover) hover:text-(--mdv-text)">
+    <svg class="size-3 transition-transform" :class="closed['{{ node.id }}'] || 'rotate-90'" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>
+  </button>
+  {% else %}
+  <span class="w-5 shrink-0"></span>
+  {% endif %}
+  <a href="#{{ node.id }}" title="{{ node.text }}" @click="go()" :data-active="marked === '{{ node.id }}'"
+     class="min-w-0 flex-1 truncate rounded-md px-2 py-1 text-sm text-(--mdv-muted) transition hover:bg-(--mdv-hover) hover:text-(--mdv-text) data-[active=true]:bg-(--mdv-hover) data-[active=true]:text-(--mdv-accent)">{{ node.text }}</a>
+</div>
+{% endmacro %}
+
+{% set tool_class = 'cursor-pointer whitespace-nowrap rounded-lg px-2 py-1.5 transition hover:bg-(--mdv-tool-hover) hover:text-(--mdv-text)' %}
+{% macro tool(action, title, label) %}
+<button type="button" @click="run('{{ action }}')" title="{{ title }}" aria-label="{{ title }}" class="{{ tool_class }}">{{ label }}</button>
+{% endmacro %}
+
+<header x-cloak class="mdv-shell fixed inset-x-0 top-0 z-30 flex h-14 items-center gap-3 border-b border-(--mdv-border) bg-(--mdv-surface)/85 px-4 text-(--mdv-text) backdrop-blur">
+  <button type="button" @click="toc = !toc" :aria-expanded="toc" aria-controls="mdv-toc" aria-label="목차 열기/닫기"
+          class="cursor-pointer rounded-lg p-2 text-(--mdv-muted) transition hover:bg-(--mdv-tool-hover) hover:text-(--mdv-text)">
+    <svg class="size-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h13"/></svg>
+  </button>
+  <span class="truncate font-semibold">{{ title }}</span>
+  <div class="ml-auto flex shrink-0 items-center gap-1 text-sm text-(--mdv-muted)">
+    {% if accordion %}
+    <div class="mr-2 hidden gap-1 lg:flex">
+      {{ tool('unfold', '모두 펼치기 (E)', '모두 펼치기') }}
+      {{ tool('fold', '모두 접기 (C)', '모두 접기') }}
+    </div>
+    {% endif %}
+    {% if can_font %}
+    <div class="hidden items-center md:flex" role="group" aria-label="글자 크기">
+      {{ tool('fontDown', '글자 작게 (-)', 'A−') }}
+      <span class="w-11 text-center text-xs tabular-nums" x-text="prefs.font + '%'"></span>
+      {{ tool('fontUp', '글자 크게 (+)', 'A+') }}
+    </div>
+    {% endif %}
+    {% if can_width %}
+    <div class="hidden items-center md:flex" role="group" aria-label="본문 폭">
+      {{ tool('widthDown', '폭 좁게 ([)', '⇥⇤') }}
+      <span class="w-8 text-center text-xs" x-text="['좁게', '보통', '넓게', '전체'][prefs.width]"></span>
+      {{ tool('widthUp', '폭 넓게 (])', '⇤⇥') }}
+    </div>
+    {% endif %}
+    <button type="button" @click="run('theme')" title="테마 바꾸기 (D)" class="{{ tool_class }}">
+      <span aria-hidden="true" x-text="{ auto: '◐', light: '☀', dark: '☾' }[prefs.theme]"></span>
+      <span class="text-xs" x-text="{ auto: '자동', light: '밝게', dark: '어둡게' }[prefs.theme]"></span>
+    </button>
+    {{ tool('help', '단축키 (?)', '?') }}
+    {% if docs | length > 1 %}
+    <span class="ml-2 hidden rounded-full bg-(--mdv-hover) px-3 py-1 text-xs lg:block">문서 {{ docs | length }}개</span>
+    {% endif %}
+  </div>
+  <div class="absolute bottom-0 left-0 h-0.5 bg-(--mdv-accent)" :style="{ width: progress + '%' }"></div>
+</header>
+
+<div x-cloak x-show="toc" x-transition.opacity @click="toc = false" class="mdv-shell fixed inset-0 z-10 bg-black/30 lg:hidden"></div>
+
+<nav x-cloak x-show="toc" x-ref="toc" id="mdv-toc" aria-label="목차"
+     class="mdv-shell fixed bottom-0 left-0 top-14 z-20 w-72 overflow-y-auto border-r border-(--mdv-border) bg-(--mdv-surface) p-4">
+  <input type="search" x-model="query" placeholder="목차 검색" aria-label="목차 검색"
+         class="mb-3 w-full rounded-lg border border-(--mdv-border) bg-(--mdv-bg) px-3 py-2 text-sm text-(--mdv-text) outline-none focus:border-(--mdv-accent)">
+  {% if toc | selectattr('has_children') | list %}
+  <div class="mb-2 flex gap-1 text-xs text-(--mdv-muted)">
+    <button type="button" @click="foldToc(false)" class="cursor-pointer rounded-md px-2 py-1 transition hover:bg-(--mdv-hover) hover:text-(--mdv-text)">목차 펼치기</button>
+    <button type="button" @click="foldToc(true)" class="cursor-pointer rounded-md px-2 py-1 transition hover:bg-(--mdv-hover) hover:text-(--mdv-text)">목차 접기</button>
+  </div>
+  {% endif %}
+  {% for node in toc %}
+  {{ toc_row(node) }}
+  {% endfor %}
+</nav>
+
+<main class="mdv-main transition-[padding] duration-200" :class="toc && 'lg:pl-72'">
+  {% for doc in docs %}
+  <article class="mdv-doc" id="{{ doc.id }}"{% if index %} :class="current !== '{{ doc.id }}' && 'mdv-off'"{% endif %}>
+    {% if framed %}
+    {% if index %}
+    {# 숨겨진 lazy iframe 은 선택되어 보일 때 로드된다. #}
+    <iframe class="mdv-frame" title="{{ doc.name }}" loading="lazy" src="{{ doc.url }}"></iframe>
+    {% else %}
+    <details class="mdv-fold" open>
+    <summary class="mdv-filename"><span>{{ doc.name }}</span><a href="{{ doc.url }}" target="_blank">원본 열기</a></summary>
+    <iframe class="mdv-frame" title="{{ doc.name }}" data-url="{{ doc.url }}" srcdoc="{{ doc.srcdoc }}"></iframe>
+    </details>
+    {% endif %}
+    {% else %}
+    {% if accordion %}
+    <details class="mdv-fold" open>
+    <summary class="mdv-filename"><span>{{ doc.name }}</span></summary>
+    {% elif docs | length > 1 %}
+    <div class="mdv-filename">{{ doc.name }}</div>
+    {% endif %}
+    <div class="mdv-content">
+{{ doc.body | safe }}
+    </div>
+    {% if accordion %}
+    </details>
+    {% endif %}
+    {% endif %}
+  </article>
+  {% endfor %}
+</main>
+
+{# 좁은 창에서는 상단 바 버튼 일부가 숨으므로 여기서도 눌러서 쓸 수 있게 한다. #}
+<dialog x-cloak x-ref="help" @click.self="$el.close()" aria-label="단축키"
+        class="mdv-shell m-auto w-80 rounded-2xl border border-(--mdv-border) bg-(--mdv-surface) p-0 text-(--mdv-text) shadow-2xl backdrop:bg-black/40">
+  <div class="p-5">
+    <div class="mb-3 flex items-center justify-between font-semibold">단축키
+      <button type="button" @click="$refs.help.close()" aria-label="닫기" class="{{ tool_class }}">✕</button>
+    </div>
+    {% for action, key, label, enabled in [
+      ('fontUp', '+', '글자 크게', can_font), ('fontDown', '-', '글자 작게', can_font),
+      ('widthUp', ']', '폭 넓게', can_width), ('widthDown', '[', '폭 좁게', can_width),
+      ('theme', 'D', '테마: 자동 / 밝게 / 어둡게', true), ('reset', '0', '보기 설정 초기화', true),
+      ('toc', 'T', '목차 열기 / 닫기', true),
+      ('unfold', 'E', '모두 펼치기', accordion), ('fold', 'C', '모두 접기', accordion),
+      ('help', '?', '이 도움말', true),
+    ] if enabled %}
+    <button type="button" @click="run('{{ action }}')" class="flex w-full cursor-pointer items-center justify-between rounded-lg px-2 py-1.5 text-left text-sm transition hover:bg-(--mdv-hover)">
+      {{ label }}<kbd class="min-w-7 rounded border border-(--mdv-border) bg-(--mdv-bg) px-2 py-0.5 text-center text-xs">{{ key }}</kbd>
+    </button>
+    {% endfor %}
+  </div>
+</dialog>
+
+<button x-cloak x-show="progress > 5" x-transition.opacity type="button" @click="window.scrollTo({ top: 0, behavior: 'smooth' })" aria-label="맨 위로"
+        class="mdv-shell fixed bottom-6 right-6 z-10 cursor-pointer rounded-full border border-(--mdv-border) bg-(--mdv-surface) p-3 text-(--mdv-muted) shadow-lg transition hover:text-(--mdv-accent)">
+  <svg class="size-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+</button>
+
+</body>
+</html>

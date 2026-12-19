@@ -1,0 +1,58 @@
+<style>
+:where(.mdv-code) { position: relative; margin: 1.1em 0; }
+.mdv-code > pre { margin: 0; padding-top: 2.8em; }
+.mdv-copy {
+  position: absolute; top: 0.5rem; right: 0.6rem;
+  padding: 0.2rem 0.6rem;
+  background: #21262d; color: #c9d1d9;
+  border: 1px solid #3d444d; border-radius: 0.4rem;
+  font: 0.75rem system-ui, sans-serif; cursor: pointer;
+}
+.mdv-copy:hover { background: #30363d; color: #fff; }
+.mdv-copy[data-state="done"] { color: #3fb950; border-color: #3fb950; }
+.mdv-copy[data-state="fail"] { color: #f85149; border-color: #f85149; }
+</style>
+<script>
+// 코드 블록마다 복사 버튼을 붙인다. CDN 없이 동작한다.
+document.addEventListener('DOMContentLoaded', () => {
+  async function copy(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // 클립보드 API 가 막힌 환경용
+      const area = document.createElement('textarea');
+      area.value = text;
+      area.style.cssText = 'position:fixed;opacity:0';
+      document.body.append(area);
+      area.select();
+      const ok = document.execCommand('copy');
+      area.remove();
+      return ok;
+    }
+  }
+  for (const pre of document.querySelectorAll('.mdv-content pre')) {
+    // pre 는 가로로 스크롤되므로 버튼은 바깥 상자에 고정한다.
+    const box = document.createElement('div');
+    box.className = 'mdv-code';
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'mdv-copy mdv-shell';
+    button.textContent = '복사';
+    button.title = '코드 복사';
+    let timer;
+    button.addEventListener('click', async () => {
+      const ok = await copy(pre.textContent.replace(/\n$/, ''));
+      button.textContent = ok ? '복사됨' : '복사 실패';
+      button.dataset.state = ok ? 'done' : 'fail';
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        button.textContent = '복사';
+        delete button.dataset.state;
+      }, 1500);
+    });
+    pre.replaceWith(box);
+    box.append(pre, button);
+  }
+});
+</script>
