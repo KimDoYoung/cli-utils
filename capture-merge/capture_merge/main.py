@@ -70,7 +70,7 @@ def parse_args(argv):
         "--out",
         type=str,
         default=None,
-        help="출력 파일명 (미지정 시 capture-merged-N.png 자동 생성)",
+        help="출력 파일명, 확장자 생략 가능 (항상 png 로 저장, 미지정 시 capture-merged-N.png 자동 생성)",
     )
     split_group = parser.add_mutually_exclusive_group()
     split_group.add_argument(
@@ -143,12 +143,18 @@ def split_files(files, split=None, max_images=None, columns=1):
     return [files]
 
 
+def normalize_out_base(out):
+    """--out 값에서 이미지 확장자를 떼어낸 base 를 반환 (확장자 생략 가능, 출력은 항상 png)."""
+    base, ext = os.path.splitext(out)
+    if ext.lower() in VALID_EXTENSIONS:
+        return base
+    return out
+
+
 def determine_output_path(out):
     """단일 출력 경로를 결정. out 미지정 시 capture-merged-N.png 자동 번호 부여."""
     if out:
-        if not out.lower().endswith(".png"):
-            out = out + ".png"
-        return out
+        return normalize_out_base(out) + ".png"
 
     n = 1
     while True:
@@ -164,7 +170,7 @@ def determine_output_paths(out, count):
         return [determine_output_path(out)]
 
     if out:
-        base = out[:-4] if out.lower().endswith(".png") else out
+        base = normalize_out_base(out)
         return [f"{base}-{i}.png" for i in range(1, count + 1)]
 
     paths = []
@@ -199,22 +205,44 @@ def fit_image(img, cell_width):
     return img.resize((cell_width, new_h), Image.LANCZOS)
 
 
+def last_row_spans(count, columns):
+    """빈 칸이 있는 마지막 행에서 각 이미지가 차지할 칸 수.
+
+    columns 칸을 count 장에 나눠 준다. 예) columns=3, count=2 → [2, 1]
+    """
+    base, extra = divmod(columns, count)
+    return [base + (1 if i < extra else 0) for i in range(count)]
+
+
 def merge_images(files, target_width, columns, x_gap, y_gap, out_path):
     cell_width = compute_cell_size(target_width, columns, x_gap)
 
-    resized = []
+    loaded = []
     for f in files:
         try:
             with Image.open(f) as im:
-                im = im.convert("RGBA")
-                resized.append((f, fit_image(im, cell_width)))
+                loaded.append(im.convert("RGBA"))
         except Exception as e:
             print(f"[warn] '{f}' 로드 실패: {e}", file=sys.stderr)
 
-    if not resized:
+    if not loaded:
         raise RuntimeError("처리할 이미지가 없습니다.")
 
-    rows = [resized[i:i + columns] for i in range(0, len(resized), columns)]
+    # 각 행을 (slot_width, image) 목록으로 구성
+    rows = []
+    for i in range(0, len(loaded), columns):
+        row_imgs = loaded[i:i + columns]
+        if len(row_imgs) == columns:
+            spans = [1] * columns
+        else:
+            # 마지막 행이 덜 찼으면 남은 이미지들이 전체 너비를 나눠 갖는다
+            spans = last_row_spans(len(row_imgs), columns)
+        row = []
+        for span, img in zip(spans, row_imgs):
+            slot_w = cell_width * span + x_gap * (span - 1)
+            row.append((slot_w, fit_image(img, slot_w)))
+        rows.append(row)
+
     row_heights = [max(img.size[1] for _, img in row) for row in rows]
     total_height = sum(row_heights) + y_gap * (len(rows) - 1)
 
@@ -222,18 +250,19 @@ def merge_images(files, target_width, columns, x_gap, y_gap, out_path):
 
     y = 0
     for row, row_h in zip(rows, row_heights):
-        row_width_used = sum(img.size[0] for _, img in row) + x_gap * (len(row) - 1)
+        row_width_used = sum(slot_w for slot_w, _ in row) + x_gap * (len(row) - 1)
         x = (target_width - row_width_used) // 2
 
-        for _, img in row:
+        for slot_w, img in row:
+            # 슬롯보다 작은 이미지(확대 안 함)는 슬롯 안에서 left align
             canvas.paste(img, (x, y), img)
-            x += img.size[0] + x_gap
+            x += slot_w + x_gap
         y += row_h + y_gap
 
     final = Image.new("RGB", canvas.size, (255, 255, 255))
     final.paste(canvas, (0, 0), canvas)
     final.save(out_path, "PNG")
-    return out_path, final.size, len(resized)
+    return out_path, final.size, len(loaded)
 
 
 def main(argv=None):

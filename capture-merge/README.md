@@ -29,9 +29,10 @@ capture-merge
     –columns-per-row=2 ( 1 row에 몇장의 이미지를 배치할지 결정 default 2)
     –x-gap=5 (x 축으로 각 이미지 사이의 공간 default 5)
     –y-gap=5 (y 축으로 각 이미지 사이의 공간 default 5)
-    –out abc.png (만들어질 파일명을 지정한다. 파일은 png로 한다.out옵션이 없다면 catpure-merged-1.png 와 같이 만들어지고 이미 있다면 
+    –out abc.png (만들어질 파일명을 지정한다. 확장자 생략 가능(--out=abc), 다른 이미지 확장자를 줘도 항상 png로 저장한다.out옵션이 없다면 catpure-merged-1.png 와 같이 만들어지고 이미 있다면 
     번호를 올린다. 즉 catpure-merged-2.png … 이런식으로 한다.
     –split=2 (전체 이미지를 N개의 출력 파일로 분할한다. 각 파일의 이미지 수는 --columns-per-row 의 배수(행이 꽉 참)가 되고, 나머지는 마지막 파일에만 생긴다. --out merg.png 지정 시 merg-1.png, merg-2.png 로 생성)
     –max-images=10 (출력 파일 1개당 최대 이미지 수를 지정하고 초과 시 자동 분할한다. --split 과 동시 사용 불가)
 ```
 -소스 이미지는 옵션값 width의 값과 x-gap , columns-per-row의 값에 따라서 각 이미지의 width를 계산하고 ratio비율을 맞추어서 계산한다. 단 소스이미지를 확대하지는 말고 소스이미지를 축소를 한다.
+- 마지막 행이 덜 찬 경우(예: columns=2 에 1장, columns=3 에 1~2장) 남은 이미지들이 전체 width 를 나눠 갖는다. (columns=3, 2장 → 2칸 + 1칸, 1장 → 전체 width) 원본이 할당 width 보다 크면 축소, 작으면 원본 크기로 left align.
