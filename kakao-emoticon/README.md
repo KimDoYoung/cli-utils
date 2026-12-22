@@ -18,14 +18,19 @@
 7. wait시간은 1~10 random동안 wait후 다음 이미지 다운로드
 8. 파일은 현재폴더에 저장하면 됨.
 
-## uv install 사용
+## 설치
 
-- 아무 폴더나 가서 kakao-emoticon으로 명렁어라인에서 수행
-- 개발/수정 편의를 위해 --editable 권장 (코드 수정 시 재설치 불필요)
+[uv](https://docs.astral.sh/uv/) 가 필요하다.
 
 ```bash
-uv tool install --editable .
+# cli-utils 루트에서
+uv tool install --editable ./kakao-emoticon   # 코드 수정이 바로 반영됨
+# 또는
+./install.sh                       # 메뉴에서 kakao-emoticon 선택
 ```
+
+- 실행 파일은 `~/.local/bin/kakao-emoticon` 에 생긴다. `PATH` 에 `~/.local/bin` 이 있어야 한다.
+- 제거: `uv tool uninstall kakao-emoticon`
 
 ## 사용법
 - [kakao 이모티지](https://e.kakao.com/?t_obj=item_homebtn) 에서 맘에 드는 것을 찾아서 url을 취득한다.

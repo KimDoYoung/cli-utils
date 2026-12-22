@@ -11,37 +11,25 @@
 cli-utils/
 ├── .gitignore
 ├── README.md                   # 프로젝트 전체 안내 문서
+├── 도구소개.md                 # 각 도구의 설명과 사용법
+├── install.sh                  # 도구 설치/재설치/제거 메뉴
+├── make-new-cli.sh             # 새 도구 뼈대 생성
 ├── pyproject.toml              # uv 워크스페이스 루트 설정
 ├── uv.lock                     # 전체 의존성 잠금 파일
 │
-├── kakao-emoticon/             # [도구 1] 카카오 이모티콘 다운로더 & GIF 변환기
-│   ├── pyproject.toml
-│   ├── README.md
-│   └── kakao_emoticon/
-│       ├── __init__.py
-│       └── main.py
-│
-└── hdd-rename/                 # [도구 2] HDD 파일 일괄 이름 변경 도구 (개발 진행 중)
+└── <도구이름>/                 # 도구마다 폴더 1개 (예: md-viewer/)
     ├── pyproject.toml
     ├── README.md
-    └── hdd_rename/
+    └── <도구_이름>/
         ├── __init__.py
         └── main.py
 ```
 
 ---
 
-## 🛠️ 포함된 도구 소개
+## 🛠️ 포함된 도구
 
-### 1. `kakao-emoticon`
-- **설명**: 카카오 이모티콘 상세 페이지 URL에서 원본 스티커 이미지를 다운로드하고, 필요한 경우 애니메이션 GIF 변환 및 파일명 일괄 변경용 `index.html`을 생성합니다.
-- **주요 옵션**:
-  - `url`: 이모티콘 상세 페이지 URL
-  - `--gif`: 원본 webp를 무한 반복 GIF로 변환 (시스템에 `ffmpeg` 필요)
-  - `--index`: 웹 브라우저에서 보며 이름을 변경할 수 있는 `index.html` 생성
-
-### 2. `hdd-rename`
-- **설명**: 하드디스크 내 대량 파일의 정리 및 이름 변경을 위한 CLI 도구 (개발 진행 중).
+각 도구의 설명과 사용법은 **[도구소개.md](도구소개.md)** 에 정리되어 있습니다.
 
 ---
 

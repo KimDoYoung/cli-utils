@@ -19,6 +19,20 @@
 - *.url
 - *.exe
 
+## 설치
+
+[uv](https://docs.astral.sh/uv/) 가 필요하다.
+
+```bash
+# cli-utils 루트에서
+uv tool install --editable ./delete-hdd-gabages   # 코드 수정이 바로 반영됨
+# 또는
+./install.sh                       # 메뉴에서 delete-hdd-gabages 선택
+```
+
+- 실행 파일은 `~/.local/bin/delete-hdd-gabages` 에 생긴다. `PATH` 에 `~/.local/bin` 이 있어야 한다.
+- 제거: `uv tool uninstall delete-hdd-gabages`
+
 ## 실행 방법
 
 ```bash

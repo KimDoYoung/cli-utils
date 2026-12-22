@@ -2,6 +2,20 @@
 
 CLI utility for capture-merge.
 
+## 설치
+
+[uv](https://docs.astral.sh/uv/) 가 필요하다.
+
+```bash
+# cli-utils 루트에서
+uv tool install --editable ./capture-merge   # 코드 수정이 바로 반영됨
+# 또는
+./install.sh                       # 메뉴에서 capture-merge 선택
+```
+
+- 실행 파일은 `~/.local/bin/capture-merge` 에 생긴다. `PATH` 에 `~/.local/bin` 이 있어야 한다.
+- 제거: `uv tool uninstall capture-merge`
+
 ## 실행 방법
 
 ```bash

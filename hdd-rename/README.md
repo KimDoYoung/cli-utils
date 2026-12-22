@@ -16,3 +16,17 @@
 2. 폴더 안에 동영상파일 1개, 자막파일 1개 또는 2개일 경우가 아니라면 skip한다.
 3. 동영상 파일 a.mkv, 자막 파일 a1.smi 라면 a.mkv, a.smi 가 되어야한다.
 4. --log 옵션이 없으면 실행폴더에 out.log 파일에 실행 로그를 남긴다.
+
+## 설치
+
+[uv](https://docs.astral.sh/uv/) 가 필요하다.
+
+```bash
+# cli-utils 루트에서
+uv tool install --editable ./hdd-rename   # 코드 수정이 바로 반영됨
+# 또는
+./install.sh                       # 메뉴에서 hdd-rename 선택
+```
+
+- 실행 파일은 `~/.local/bin/hdd-rename` 에 생긴다. `PATH` 에 `~/.local/bin` 이 있어야 한다.
+- 제거: `uv tool uninstall hdd-rename`

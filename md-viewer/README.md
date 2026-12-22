@@ -25,6 +25,20 @@
 10. -o output.html 사용, 필요시 출력파일만듬
 
 
+## 설치
+
+[uv](https://docs.astral.sh/uv/) 가 필요하다.
+
+```bash
+# cli-utils 루트에서
+uv tool install --editable ./md-viewer   # 코드 수정이 바로 반영됨
+# 또는
+./install.sh                       # 메뉴에서 md-viewer 선택
+```
+
+- 실행 파일은 `~/.local/bin/md-viewer` 에 생긴다. `PATH` 에 `~/.local/bin` 이 있어야 한다.
+- 제거: `uv tool uninstall md-viewer`
+
 ## 실행 방법
 
 ```bash
