@@ -8,7 +8,10 @@ version = "0.1.0"
 description = "CLI tool for diary-extract"
 readme = "README.md"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = [
+    "httpx>=0.27.0",
+    "psycopg[binary]>=3.2.0",
+]
 
 [project.scripts]
 diary-extract = "diary_extract.main:main"
